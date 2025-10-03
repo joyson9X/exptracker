@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Use the Inter font family */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Simple animation for list items appearing */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .expense-item {
+            animation: fadeIn 0.3s ease-out;
+        }
+        
+        /* Custom scrollbar for a cleaner look */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        .category-icon {
+            transition: all 0.2s ease-in-out;
+        }
+        .category-icon.selected {
+            transform: scale(1.1);
+            background-color: #4f46e5; /* indigo-600 */
+            color: white;
+            border-color: #4f46e5;
+        }
+        .progress-bar-inner {
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .nav-tab.active {
+            color: #4f46e5; /* indigo-600 */
+        }
+    </style>
+</head>
+<body class="bg-slate-100 flex items-center justify-center min-h-screen">
+
+    <!-- Main Mobile App Container -->
+    <div class="w-full max-w-md h-screen md:h-[90vh] md:max-h-[800px] bg-white flex flex-col shadow-2xl md:rounded-3xl overflow-hidden">
+
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col overflow-y-auto pb-24">
+             <!-- Home Content -->
+            <div id="home-content" class="p-4 md:p-6 custom-scrollbar h-full">
+                <!-- Header -->
+                <header class="pt-2 pb-4">
+                     <h1 class="text-3xl font-bold text-slate-800">My Expenses</h1>
+                </header>
+
+                <!-- Budget Display -->
+                <div id="budget-display">
+                    <!-- Budget info will be dynamically inserted here -->
+                </div>
+
+                <!-- Expense List Header -->
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-slate-700">History</h2>
+                    <p id="history-total" class="text-sm font-medium text-slate-500"></p>
+                </div>
+
+                <!-- Expense List -->
+                <div id="expense-list" class="flex-1 space-y-3">
+                    <!-- Expenses and empty state will be dynamically inserted here -->
+                </div>
+            </div>
+
+            <!-- Split Content (Initially hidden) -->
+            <div id="split-content" class="hidden p-4 md:p-6 custom-scrollbar h-full">
+                <div class="text-center py-10 flex flex-col items-center justify-center h-full">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto h-16 w-16 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283-.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                    </svg>
+                    <h3 class="mt-4 text-xl font-medium text-slate-800">Split Expenses</h3>
+                    <p class="mt-2 text-sm text-slate-500 max-w-xs">This feature is under construction. Soon you'll be able to split bills with friends!</p>
+                </div>
+            </div>
+
+            <!-- Analytics Content (Initially hidden) -->
+            <div id="analytics-content" class="hidden p-4 md:p-6 custom-scrollbar h-full">
+                 <header class="pt-2 pb-4">
+                     <h1 class="text-3xl font-bold text-slate-800">Analytics</h1>
+                </header>
+                <div id="analytics-view">
+                    <!-- Chart or empty state will be rendered here -->
+                </div>
+            </div>
+
+            <!-- Settings Content (Initially hidden) -->
+            <div id="settings-content" class="hidden p-4 md:p-6 custom-scrollbar h-full">
+                <header class="pt-2 pb-4">
+                     <h1 class="text-3xl font-bold text-slate-800">Settings</h1>
+                </header>
+                <div class="space-y-6">
+                    <div>
+                        <h2 class="text-lg font-semibold text-slate-700 mb-2">Card Style</h2>
+                        <div id="card-style-selector" class="grid grid-cols-2 gap-4">
+                            <!-- Style options will be injected here by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Bottom Navigation -->
+        <footer class="absolute bottom-0 left-0 right-0 w-full max-w-md mx-auto h-20 bg-transparent">
+            <div class="relative bg-white border-t border-slate-200 h-full flex justify-around items-center rounded-b-3xl">
+                <button id="home-tab" class="nav-tab flex flex-col items-center justify-center text-slate-500 transition-colors w-1/4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
+                    <span class="text-xs mt-1">Home</span>
+                </button>
+                <button id="analytics-tab" class="nav-tab flex flex-col items-center justify-center text-slate-500 transition-colors w-1/4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+                    <span class="text-xs mt-1">Analytics</span>
+                </button>
+                
+                <div class="absolute left-1/2 -translate-x-1/2 -top-8">
+                     <button id="add-expense-btn" class="bg-indigo-600 text-white w-16 h-16 rounded-full flex items-center justify-center shadow-lg border-4 border-white transition-transform hover:scale-105">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                        </svg>
+                    </button>
+                </div>
+
+                <button id="split-tab" class="nav-tab flex flex-col items-center justify-center text-slate-500 transition-colors w-1/4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283-.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+                    <span class="text-xs mt-1">Split</span>
+                </button>
+                <button id="settings-tab" class="nav-tab flex flex-col items-center justify-center text-slate-500 transition-colors w-1/4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                    <span class="text-xs mt-1">Settings</span>
+                </button>
+            </div>
+        </footer>
+
+        <!-- Add/Edit Expense Modal -->
+        <div id="modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-end md:items-center justify-center z-50 p-4">
+            <div class="w-full max-w-md bg-white rounded-2xl p-6 transform transition-transform duration-300 translate-y-full relative">
+                 <button id="close-modal-btn" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+                <h2 id="modal-title" class="text-2xl font-bold text-slate-800 mb-6">Add Expense</h2>
+                <form id="expense-form">
+                    <div class="space-y-4">
+                        <div>
+                            <label for="description" class="block text-sm font-medium text-slate-600 mb-1">Description</label>
+                            <input type="text" id="description" class="w-full px-4 py-3 bg-slate-100 border-transparent rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 focus:bg-white transition" required>
+                        </div>
+                        <div>
+                            <label for="amount" class="block text-sm font-medium text-slate-600 mb-1">Amount (₹)</label>
+                            <input type="number" id="amount" step="0.01" class="w-full px-4 py-3 bg-slate-100 border-transparent rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 focus:bg-white transition" required>
+                        </div>
+                        <div>
+                             <label class="block text-sm font-medium text-slate-600 mb-2">Category</label>
+                             <div id="category-icons" class="grid grid-cols-5 gap-3"></div>
+                        </div>
+                    </div>
+                    <div class="flex space-x-3 mt-8">
+                        <button type="button" id="cancel-btn" class="w-full py-3 bg-slate-100 text-slate-700 rounded-lg font-semibold hover:bg-slate-200 transition-colors">Cancel</button>
+                        <button type="submit" id="submit-btn" class="w-full py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors shadow-sm hover:shadow-md">Add</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Set Budget Modal -->
+        <div id="budget-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div class="bg-white rounded-2xl p-6 w-full max-w-sm">
+                <h2 class="text-2xl font-bold text-slate-800 mb-6">Set Your Budget</h2>
+                <form id="budget-form">
+                    <div class="mb-4">
+                        <label for="budget-amount" class="block text-sm font-medium text-slate-600 mb-1">Budget Amount (₹)</label>
+                        <input type="number" id="budget-amount" step="1" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500" required>
+                    </div>
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-slate-600 mb-2">Period</label>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div><input type="radio" name="period" value="Daily" id="daily" class="hidden peer"><label for="daily" class="block text-center p-3 border rounded-lg cursor-pointer peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600">Daily</label></div>
+                            <div><input type="radio" name="period" value="Weekly" id="weekly" class="hidden peer"><label for="weekly" class="block text-center p-3 border rounded-lg cursor-pointer peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600">Weekly</label></div>
+                            <div><input type="radio" name="period" value="Monthly" id="monthly" class="hidden peer" checked><label for="monthly" class="block text-center p-3 border rounded-lg cursor-pointer peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600">Monthly</label></div>
+                            <div><input type="radio" name="period" value="Yearly" id="yearly" class="hidden peer"><label for="yearly" class="block text-center p-3 border rounded-lg cursor-pointer peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600">Yearly</label></div>
+                        </div>
+                    </div>
+                    <div class="flex space-x-3">
+                        <button type="button" id="cancel-budget-btn" class="w-full py-3 bg-slate-200 text-slate-700 rounded-lg font-semibold hover:bg-slate-300">Cancel</button>
+                        <button type="submit" class="w-full py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700">Set Budget</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Element References
+        const homeTab = document.getElementById('home-tab');
+        const splitTab = document.getElementById('split-tab');
+        const analyticsTab = document.getElementById('analytics-tab');
+        const settingsTab = document.getElementById('settings-tab');
+        const homeContent = document.getElementById('home-content');
+        const splitContent = document.getElementById('split-content');
+        const analyticsContent = document.getElementById('analytics-content');
+        const settingsContent = document.getElementById('settings-content');
+        const historyTotalEl = document.getElementById('history-total');
+        const budgetDisplayEl = document.getElementById('budget-display');
+        const budgetModal = document.getElementById('budget-modal');
+        const budgetForm = document.getElementById('budget-form');
+        const cancelBudgetBtn = document.getElementById('cancel-budget-btn');
+        const expenseListEl = document.getElementById('expense-list');
+        const modal = document.getElementById('modal');
+        const modalTitle = document.getElementById('modal-title');
+        const expenseForm = document.getElementById('expense-form');
+        const descriptionInput = document.getElementById('description');
+        const amountInput = document.getElementById('amount');
+        const categoryIconsContainer = document.getElementById('category-icons');
+        const cancelBtn = document.getElementById('cancel-btn');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const submitBtn = document.getElementById('submit-btn');
+        const addExpenseBtn = document.getElementById('add-expense-btn');
+
+        // --- App State & Data ---
+        let expenses = [];
+        let budget = null;
+        let cardStyle = 'dark'; // Default card style
+        let selectedCategory = 'other';
+        let editingExpenseId = null;
+        let mySpendingChart = null;
+
+        const categories = [
+            { name: 'groceries', displayName: 'Groceries', svg: `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" /></svg>` },
+            { name: 'dining', displayName: 'Dining Out', svg: `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v.01M12 12v.01M12 16v.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M21.121 15.894A28.48 28.48 0 0112 21c-3.64 0-7.093-1.04-9.932-2.833" /></svg>` },
+            { name: 'transport', displayName: 'Transport', svg: `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10l2 2h8a1 1 0 001-1z" /><path stroke-linecap="round" stroke-linejoin="round" d="M18 17h.01" /></svg>` },
+            { name: 'utilities', displayName: 'Utilities', svg: `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>` },
+            { name: 'shopping', displayName: 'Shopping', svg: `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg>` },
+            { name: 'health', displayName: 'Health', svg: `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>` },
+            { name: 'entertainment', displayName: 'Entertainment', svg: `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>` },
+            { name: 'travel', displayName: 'Travel', svg: `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M12 18L12 18a6 6 0 006-6h-1m-5 6v-1a6 6 0 00-6-6H6" /></svg>` },
+            { name: 'education', displayName: 'Education', svg: `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 14l9-5-9-5-9 5 9 5z" /><path d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" /><path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14zm-4 6v-7.5l4-2.222 4 2.222V20" /></svg>` },
+            { name: 'other', displayName: 'Other', svg: `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h.01M12 12h.01M19 12h.01M6 12a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0z" /></svg>` },
+        ];
+
+        // --- Data Management ---
+        function loadUserData() {
+            expenses = JSON.parse(localStorage.getItem('expenses')) || [];
+            budget = JSON.parse(localStorage.getItem('budget')) || null;
+            cardStyle = localStorage.getItem('cardStyle') || 'dark';
+            updateUI();
+        }
+
+        function saveUserData() {
+            localStorage.setItem('expenses', JSON.stringify(expenses));
+            localStorage.setItem('budget', JSON.stringify(budget));
+            localStorage.setItem('cardStyle', cardStyle);
+        }
+        
+        // --- Functions ---
+        function updateUI() {
+            renderExpenses();
+            renderBudget();
+        }
+
+        function renderExpenses() {
+            expenseListEl.innerHTML = ''; // Clear the list first
+            if (expenses.length === 0) {
+                expenseListEl.innerHTML = `
+                    <div class="text-center py-10">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto h-12 w-12 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <h3 class="mt-2 text-lg font-medium text-slate-800">No expenses yet</h3>
+                        <p class="mt-1 text-sm text-slate-500">Get started by adding your first expense.</p>
+                    </div>
+                `;
+            } else {
+                expenses.sort((a,b) => b.id - a.id).forEach(expense => {
+                    const expenseEl = createExpenseElement(expense);
+                    expenseListEl.appendChild(expenseEl);
+                });
+            }
+            const total = expenses.reduce((acc, expense) => acc + expense.amount, 0);
+            historyTotalEl.textContent = `Total: ₹${total.toFixed(2)}`;
+        }
+
+        function renderBudget() {
+            if (!budget || budget.amount <= 0) {
+                budgetDisplayEl.innerHTML = `<div class="bg-indigo-600 text-white rounded-2xl p-6 mb-6 shadow-lg text-center"><p class="mb-2">No budget set.</p><button id="setup-budget-btn" class="bg-white text-indigo-600 font-semibold px-4 py-2 rounded-lg text-sm">Set Budget</button></div>`;
+                document.getElementById('setup-budget-btn').addEventListener('click', openBudgetModal);
+                return;
+            }
+            
+            if (cardStyle === 'light') {
+                budgetDisplayEl.className = 'bg-gradient-to-br from-white to-slate-100 text-slate-800 border border-slate-200 rounded-2xl p-6 mb-6 shadow-lg flex flex-col justify-between h-56 relative overflow-hidden';
+                budgetDisplayEl.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <svg width="40" height="30" viewBox="0 0 40 30" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="30" rx="4" fill="#E2E8F0"/><path d="M20 0V30" stroke="#94A3B8" stroke-width="2"/><path d="M0 15H40" stroke="#94A3B8" stroke-width="2"/><rect x="13" y="8" width="14" height="14" rx="2" fill="#64748B"/></svg>
+                        <button id="edit-budget-btn" class="text-slate-500 hover:text-slate-900 p-1 rounded-full hover:bg-slate-200 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M17.414 2.586a2 2 0 00-2.828 0L7 10.172V13h2.828l7.586-7.586a2 2 0 000-2.828z" /><path fill-rule="evenodd" d="M2 6a2 2 0 012-2h4a1 1 0 010 2H4v10h10v-4a1 1 0 112 0v4a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" clip-rule="evenodd" /></svg>
+                        </button>
+                    </div>
+                    <div class="flex justify-between items-end">
+                        <div>
+                            <p id="budget-status-text" class="text-sm text-slate-500"></p>
+                            <p id="budget-remaining-amount" class="text-3xl font-light tracking-wider mt-1"></p>
+                        </div>
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7 12.5C7 12.5 8.5 10.5 12 10.5C15.5 10.5 17 12.5 17 12.5" stroke="#475569" stroke-width="1.5" stroke-linecap="round"/><path d="M5 10C5 10 7.5 7 12 7C16.5 7 19 10 19 10" stroke="#475569" stroke-width="1.5" stroke-linecap="round"/><path d="M9.5 15C9.5 15 10.5 14 12 14C13.5 14 14.5 15 14.5 15" stroke="#475569" stroke-width="1.5" stroke-linecap="round"/><path d="M3 7.5C3 7.5 6 3.5 12 3.5C18 3.5 21 7.5 21 7.5" stroke="#475569" stroke-width="1.5" stroke-linecap="round"/></svg>
+                    </div>
+                    <div>
+                        <div class="w-full bg-slate-300 rounded-full h-1.5">
+                            <div id="progress-bar-inner" class="progress-bar-inner h-1.5 rounded-full"></div>
+                        </div>
+                        <div class="flex justify-between items-end text-xs mt-2 font-mono">
+                            <div>
+                                <p class="text-slate-500">HOLDER</p>
+                                <p>USER</p>
+                            </div>
+                            <div>
+                                 <p class="text-slate-500 text-right">PERIOD</p>
+                                 <p id="budget-period-text"></p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else { // Default to dark style
+                budgetDisplayEl.className = 'bg-gradient-to-br from-slate-800 to-slate-900 text-white rounded-2xl p-6 mb-6 shadow-2xl flex flex-col justify-between h-56 relative overflow-hidden';
+                budgetDisplayEl.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <svg width="40" height="30" viewBox="0 0 40 30" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="30" rx="4" fill="#d1d5db"/><path d="M20 0V30" stroke="#a1a1aa" stroke-width="2"/><path d="M0 15H40" stroke="#a1a1aa" stroke-width="2"/><rect x="13" y="8" width="14" height="14" rx="2" fill="#facc15"/></svg>
+                        <button id="edit-budget-btn" class="text-slate-400 hover:text-white p-1 rounded-full hover:bg-slate-700 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M17.414 2.586a2 2 0 00-2.828 0L7 10.172V13h2.828l7.586-7.586a2 2 0 000-2.828z" /><path fill-rule="evenodd" d="M2 6a2 2 0 012-2h4a1 1 0 010 2H4v10h10v-4a1 1 0 112 0v4a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" clip-rule="evenodd" /></svg>
+                        </button>
+                    </div>
+                    <div class="flex justify-between items-end">
+                        <div>
+                            <p id="budget-status-text" class="text-sm text-slate-300"></p>
+                            <p id="budget-remaining-amount" class="text-3xl font-light tracking-wider mt-1"></p>
+                        </div>
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7 12.5C7 12.5 8.5 10.5 12 10.5C15.5 10.5 17 12.5 17 12.5" stroke="white" stroke-width="1.5" stroke-linecap="round"/><path d="M5 10C5 10 7.5 7 12 7C16.5 7 19 10 19 10" stroke="white" stroke-width="1.5" stroke-linecap="round"/><path d="M9.5 15C9.5 15 10.5 14 12 14C13.5 14 14.5 15 14.5 15" stroke="white" stroke-width="1.5" stroke-linecap="round"/><path d="M3 7.5C3 7.5 6 3.5 12 3.5C18 3.5 21 7.5 21 7.5" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg>
+                    </div>
+                    <div>
+                        <div class="w-full bg-slate-700 rounded-full h-1.5">
+                            <div id="progress-bar-inner" class="progress-bar-inner h-1.5 rounded-full"></div>
+                        </div>
+                        <div class="flex justify-between items-end text-xs mt-2 font-mono">
+                            <div>
+                                <p class="text-slate-400">HOLDER</p>
+                                <p>USER</p>
+                            </div>
+                            <div>
+                                 <p class="text-slate-400 text-right">PERIOD</p>
+                                 <p id="budget-period-text"></p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            document.getElementById('edit-budget-btn').addEventListener('click', openBudgetModal);
+            
+            const periodStartDate = getPeriodStartDate(budget.period);
+            const expensesThisPeriod = expenses.filter(e => e.id >= periodStartDate).reduce((acc, e) => acc + e.amount, 0);
+            
+            const remaining = budget.amount - expensesThisPeriod;
+            const progress = (budget.amount > 0) ? Math.min((expensesThisPeriod / budget.amount) * 100, 100) : 0;
+            let progressColor = 'bg-green-400';
+            if (progress > 90) progressColor = 'bg-red-500';
+            else if (progress > 70) progressColor = 'bg-yellow-400';
+            
+            document.getElementById('budget-status-text').textContent = (remaining >= 0 ? 'Remaining Balance' : 'Overspent');
+            document.getElementById('budget-remaining-amount').textContent = `₹${Math.abs(remaining).toFixed(2)}`;
+            document.getElementById('budget-period-text').textContent = budget.period.toUpperCase();
+            const progressBar = document.getElementById('progress-bar-inner');
+            progressBar.className = 'progress-bar-inner h-1.5 rounded-full'; // Reset classes
+            progressBar.classList.add(progressColor);
+            progressBar.style.width = `${progress}%`;
+        }
+        
+        function getPeriodStartDate(period) {
+            const now = new Date();
+            let startDate;
+            if (period === 'Daily') startDate = new Date(now.setHours(0, 0, 0, 0));
+            else if (period === 'Weekly') {
+                const day = now.getDay();
+                startDate = new Date(now.setDate(now.getDate() - day + (day === 0 ? -6 : 1)));
+                startDate.setHours(0, 0, 0, 0);
+            } else if (period === 'Monthly') startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            else if (period === 'Yearly') startDate = new Date(now.getFullYear(), 0, 1);
+            return startDate;
+        }
+
+        function renderAnalytics() {
+            // This is a simplified version, you can re-add the chart if you like
+            const analyticsView = document.getElementById('analytics-view');
+            analyticsView.innerHTML = `<div class="text-center py-10"><p class="text-slate-500">Analytics coming soon!</p></div>`;
+        }
+
+        function createExpenseElement(expense) {
+            const div = document.createElement('div');
+            div.className = 'expense-item flex items-center bg-slate-50 p-3 rounded-lg';
+            const category = categories.find(c => c.name === expense.category) || categories.find(c => c.name === 'other');
+            div.innerHTML = `
+                <div class="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center mr-4 text-slate-600">
+                    ${category.svg}
+                </div>
+                <div class="flex-1">
+                    <p class="font-semibold text-slate-800">${expense.description}</p>
+                    <p class="text-sm text-slate-500">${new Date(expense.id).toLocaleDateString()}</p>
+                </div>
+                <div class="text-right">
+                     <p class="font-bold text-lg text-slate-800">₹${expense.amount.toFixed(2)}</p>
+                </div>
+                 <button onclick="deleteExpense(${expense.id})" class="ml-2 text-slate-400 hover:text-red-500 p-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                </button>
+            `;
+            div.addEventListener('click', () => editExpense(expense.id));
+            return div;
+        }
+        
+        function addExpense(e) {
+            e.preventDefault();
+            const description = descriptionInput.value;
+            const amount = parseFloat(amountInput.value);
+            if (description && amount > 0 && selectedCategory) {
+                if (editingExpenseId) {
+                    expenses = expenses.map(expense => 
+                        expense.id === editingExpenseId 
+                        ? { ...expense, description, amount, category: selectedCategory } 
+                        : expense
+                    );
+                } else {
+                    const newExpense = {
+                        id: new Date().getTime(),
+                        description,
+                        amount,
+                        category: selectedCategory,
+                    };
+                    expenses.push(newExpense);
+                }
+                editingExpenseId = null; 
+                saveToLocalStorage();
+                updateUI();
+                closeModal();
+            }
+        }
+
+        window.editExpense = function(id) {
+            const expense = expenses.find(expense => expense.id === id);
+            if (expense) {
+                editingExpenseId = id;
+                descriptionInput.value = expense.description;
+                amountInput.value = expense.amount;
+                selectCategory(expense.category);
+                modalTitle.textContent = 'Edit Expense';
+                document.querySelector('#expense-form button[type="submit"]').textContent = 'Save';
+                openModal();
+            }
+        }
+        
+        window.deleteExpense = function(id) {
+            expenses = expenses.filter(expense => expense.id !== id);
+            saveToLocalStorage();
+            updateUI();
+        }
+
+        function saveToLocalStorage() {
+            localStorage.setItem('expenses', JSON.stringify(expenses));
+            localStorage.setItem('budget', JSON.stringify(budget));
+        }
+
+        function openModal() {
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.querySelector('div').classList.remove('translate-y-full');
+            }, 10);
+        }
+
+        function closeModal() {
+            modal.querySelector('div').classList.add('translate-y-full');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                editingExpenseId = null;
+                expenseForm.reset();
+                modalTitle.textContent = 'Add Expense';
+                document.querySelector('#expense-form button[type="submit"]').textContent = 'Add';
+            }, 300);
+        }
+        
+        function openBudgetModal() {
+            if (budget && budget.amount > 0) {
+                document.getElementById('budget-amount').value = budget.amount;
+                document.querySelector(`input[name="period"][value="${budget.period}"]`).checked = true;
+            } else {
+                budgetForm.reset();
+                document.querySelector('input[name="period"][value="Monthly"]').checked = true;
+            }
+            budgetModal.classList.remove('hidden');
+        }
+        
+        function closeBudgetModal() {
+            budgetModal.classList.add('hidden');
+        }
+        
+        function selectCategory(categoryName) {
+            selectedCategory = categoryName;
+            populateCategoryIcons();
+        }
+
+        function populateCategoryIcons() {
+            categoryIconsContainer.innerHTML = '';
+            categories.forEach(category => {
+                const iconBtn = document.createElement('button');
+                iconBtn.type = 'button';
+                iconBtn.dataset.category = category.name;
+                iconBtn.className = 'category-icon w-12 h-12 border-2 border-slate-200 rounded-full flex items-center justify-center text-slate-500';
+                if (category.name === selectedCategory) {
+                    iconBtn.classList.add('selected');
+                }
+                iconBtn.innerHTML = category.svg;
+                categoryIconsContainer.appendChild(iconBtn);
+            });
+        }
+        
+        function handleSetBudget(e) {
+            e.preventDefault();
+            const amount = parseFloat(document.getElementById('budget-amount').value);
+            const period = document.querySelector('input[name="period"]:checked').value;
+            
+            if (amount >= 0 && period) {
+                budget = { amount, period };
+                saveToLocalStorage();
+                closeBudgetModal();
+                updateUI();
+            }
+        }
+        
+        function renderSettings() {
+            const selector = document.getElementById('card-style-selector');
+            selector.innerHTML = `
+                <div data-style="dark" class="card-style-option cursor-pointer rounded-lg p-2 border-2 ${cardStyle === 'dark' ? 'border-indigo-600' : 'border-transparent'}">
+                    <div class="bg-gradient-to-br from-slate-800 to-slate-900 h-24 rounded-md flex flex-col justify-end p-2">
+                        <p class="text-white font-semibold text-sm">Dark</p>
+                    </div>
+                </div>
+                <div data-style="light" class="card-style-option cursor-pointer rounded-lg p-2 border-2 ${cardStyle === 'light' ? 'border-indigo-600' : 'border-transparent'}">
+                    <div class="bg-gradient-to-br from-white to-slate-100 border border-slate-200 h-24 rounded-md flex flex-col justify-end p-2">
+                         <p class="text-slate-800 font-semibold text-sm">Light</p>
+                    </div>
+                </div>
+            `;
+
+            selector.querySelectorAll('.card-style-option').forEach(option => {
+                option.addEventListener('click', () => {
+                    cardStyle = option.dataset.style;
+                    saveUserData();
+                    renderSettings();
+                    renderBudget();
+                });
+            });
+        }
+
+
+        // --- Tab Switching Logic ---
+        function switchTab(tab) {
+            // Store all tabs and content panes in arrays for easy management
+            const tabs = [homeTab, analyticsTab, splitTab, settingsTab];
+            const contents = [homeContent, analyticsContent, splitContent, settingsContent];
+
+            // Deactivate all tabs and hide all content first
+            tabs.forEach(t => t.classList.remove('active'));
+            contents.forEach(c => c.classList.add('hidden'));
+
+            // Show/hide the main add expense button based on tab
+            const isHome = tab === 'home';
+            addExpenseBtn.classList.toggle('hidden', !isHome);
+
+
+            // Activate the correct tab and show the corresponding content
+            if (tab === 'home') {
+                homeTab.classList.add('active');
+                homeContent.classList.remove('hidden');
+            } else if (tab === 'analytics') {
+                analyticsTab.classList.add('active');
+                analyticsContent.classList.remove('hidden');
+                renderAnalytics(); 
+            } else if (tab === 'split') {
+                splitTab.classList.add('active');
+                splitContent.classList.remove('hidden');
+            } else if (tab === 'settings') {
+                settingsTab.classList.add('active');
+                settingsContent.classList.remove('hidden');
+                renderSettings();
+            }
+        }
+
+        // --- Event Listeners ---
+        homeTab.addEventListener('click', () => switchTab('home'));
+        splitTab.addEventListener('click', () => switchTab('split'));
+        analyticsTab.addEventListener('click', () => switchTab('analytics'));
+        settingsTab.addEventListener('click', () => switchTab('settings'));
+
+        categoryIconsContainer.addEventListener('click', (e) => {
+            const iconBtn = e.target.closest('.category-icon');
+            if (iconBtn) {
+                const categoryName = iconBtn.dataset.category;
+                const category = categories.find(c => c.name === categoryName);
+                selectCategory(categoryName);
+                if (descriptionInput.value.trim() === '' || categories.some(c => c.displayName === descriptionInput.value)) {
+                    descriptionInput.value = category.displayName;
+                }
+            }
+        });
+        
+        addExpenseBtn.addEventListener('click', () => { editingExpenseId = null; modalTitle.textContent = "Add Expense"; submitBtn.textContent = "Add"; expenseForm.reset(); selectCategory('other'); openModal(); });
+        cancelBtn.addEventListener('click', closeModal);
+        closeModalBtn.addEventListener('click', closeModal);
+        expenseForm.addEventListener('submit', addExpense);
+
+        cancelBudgetBtn.addEventListener('click', closeBudgetModal);
+        budgetForm.addEventListener('submit', handleSetBudget);
+
+        // --- Initial Load ---
+        function init() {
+            loadUserData();
+            populateCategoryIcons();
+            switchTab('home');
+        }
+
+        init();
+    </script>
+</body>
+</html>
+
